@@ -23,14 +23,16 @@ import sqlite3
 import statistics
 import sys
 
-from tidy import tidy
+from tidy import F_ELSEWHERE, tidy
 
 # One entry per country file: the country tag in the export, the GS1 prefix of barcodes issued there,
 # the languages to take a name and photo from (best first), whether the Dutch layout for weighed items applies,
 # and the country code for ranking by scans made there (None: rank by scans worldwide).
 COUNTRIES = {
-    "nl": {"tag": "en:netherlands", "prefix": "87", "langs": ["nl", None, "en"], "weighed": True, "rank": None},
-    "gb": {"tag": "en:united-kingdom", "prefix": "50", "langs": ["en", None], "weighed": False, "rank": "gb"},
+    "nl": {"tag": "en:netherlands", "prefix": "87", "langs": ["nl", None, "en"], "weighed": True, "rank": "nl",
+           "shops": r"albert heijn|ah|jumbo|vomar|picnic|ekoplaza|dirk|g'?woon|de zaanse hoeve"},
+    "gb": {"tag": "en:united-kingdom", "prefix": "50", "langs": ["en", None], "weighed": False, "rank": "gb",
+           "shops": r"tesco|asda|sainsbury'?s|by sainsbury'?s|waitrose|morrisons|marks (?:&|and) spencer|m&s|ocado|iceland"},
 }
 COUNTRY = COUNTRIES["nl"]   # set from --country in main()
 
@@ -206,14 +208,26 @@ def check(n, extra, agg, p):
 def popularity(p):
     """How often people scan it, for the order of search results. Higher is more.
 
-    Worldwide scans favour French products, because most users are French. Where COUNTRY has a rank code,
-    the best place since 2024 among scans in that country counts first ("top-500-gb-scans-2025")."""
+    Worldwide scans favour French products, because most users are French. So the best place since 2024
+    among scans in COUNTRY counts first ("top-500-gb-scans-2025")."""
     world = int(number(p.get("unique_scans_n")) or 0)
-    if not COUNTRY["rank"]:
-        return world
     found = re.findall(rf"top-(\d+)-{COUNTRY['rank']}-scans-(20\d\d)", " ".join(p.get("popularity_tags") or []))
     places = [int(place) for place, year in found if int(year) >= 2024]
     return (100_000 // min(places) * 1000 if places else 0) + min(world, 999)
+
+
+def elsewhere(p):
+    """True for a product that was only ever recorded in other countries: not tagged with this one, and never
+    among its most scanned. Three kinds stay, although a volunteer abroad added them: products with no country
+    filled in, own brands of shops here (Albert Heijn is in Belgium too, Tesco in Ireland), and Dutch packs with
+    a Dutch barcode. English is spoken in too many countries to say anything about the UK."""
+    tags = p.get("countries_tags") or []
+    if re.match(rf"\s*(?:{COUNTRY['shops']})\b", f"{p.get('brands') or p.get('product_name') or ''}", re.I):
+        return False
+    if COUNTRY["langs"][0] == "nl" and p.get("lang") == "nl":
+        return False
+    scanned_here = any(f"-{COUNTRY['rank']}-scans-" in t for t in p.get("popularity_tags") or [])
+    return bool(tags) and COUNTRY["tag"] not in tags and not scanned_here
 
 
 def read_lines(lines):
@@ -269,6 +283,8 @@ def convert(p, stats):
         code = code[:7] + "000000"                   # one row for every pack of this product
     elif code[0] == "2" or (len(code) == 8 and code[0] == "0") or (len(code) == 13 and code[:2] == "02"):
         flags |= F_STORE_CODE
+    if elsewhere(p):
+        flags |= F_ELSEWHERE
     brand = clean(str(p.get("brands") or "").split(",")[0], 60) or None
     quantity = clean(p.get("quantity"), 30) or None
     unit = str(p.get("product_quantity_unit") or "").lower()
@@ -295,8 +311,6 @@ def main():
     ap.add_argument("--country", choices=sorted(COUNTRIES), default="nl")
     ap.add_argument("--scanned", action="store_true", help="keep only products with a place among scans in the country")
     a = ap.parse_args()
-    if a.scanned and not COUNTRIES[a.country]["rank"]:
-        ap.error("--scanned needs a country that is ranked by its own scans")
     global COUNTRY
     COUNTRY = COUNTRIES[a.country]
     stats, rows, weighed, allergens = collections.Counter(), {}, collections.defaultdict(list), {}

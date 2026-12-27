@@ -25,7 +25,7 @@ Volunteers can make mistakes and recipes change, so the pack is right if it diff
 - `kcal`, then `protein`, `carbs`, `sugars`, `fat`, `saturates`, `fibre`, `salt` in grams
 - `flags`: the marks below, added together
 - `image`: the photo's name at Open Food Facts
-- `popularity`: higher means scanned more. For the UK, by scans in the UK since 2024. For the Netherlands, by scans worldwide
+- `popularity`: higher means scanned more. Scans in the file's own country since 2024 come first, then scans worldwide
 - `same`: the barcode that search shows for this product. Its own barcode for most rows, another one for a duplicate, and `NULL` when search leaves it out
 
 `search`: full text search (FTS5) over name and brand, with only the rows that search shows:
@@ -50,6 +50,7 @@ To look up a scanned barcode, use `products.code` and not `search`. Every barcod
 | 1024 | All zeros, and not obviously a drink, salt or similar |
 | 2048 | Open Food Facts' own checks report a nutrition error |
 | 4096 | The name looks like text read off a label by a machine |
+| 8192 | Only recorded in other countries |
 
 ## What gets tidied
 
@@ -57,9 +58,10 @@ The rules are in `scripts/tidy.py` and run on every update. They never make up o
 
 | Rule | UK | Netherlands |
 |---|---|---|
-| Brand: one spelling | 21,057 | 14,350 |
-| Duplicates: entries folded into another one | 1,746 | 898 |
-| Duplicates: products that had them | 1,380 | 732 |
+| Brand: one spelling | 21,057 | 14,351 |
+| Country: only recorded elsewhere, left out of search | 38,333 | 33,432 |
+| Duplicates: entries folded into another one | 1,160 | 560 |
+| Duplicates: products that had them | 962 | 468 |
 | Figures: impossible, marked and left out of search | 2,316 | 684 |
 | Name: brand written twice | 5 | 12 |
 | Name: capitals | 4,360 | 1,396 |
@@ -71,9 +73,10 @@ The rules are in `scripts/tidy.py` and run on every update. They never make up o
 | Name: stray code removed | 35 | 24 |
 | Name: stray signs removed | 73 | 58 |
 | Rows in the file | 203,937 | 100,785 |
-| Rows that search shows | 199,743 | 99,117 |
+| Rows that search shows | 162,713 | 66,428 |
 
 - **Duplicates** have the same brand, name, figures and recorded allergens, and only differ in barcode or pack size. If the figures or allergens differ, or one has allergens filled in and the other doesn't, both stay.
+- **Only recorded elsewhere:** the barcode was issued in this country, but volunteers only recorded the product abroad, such as a Dutch brand's French packs. Own brands of shops in the country stay in search, and so do Dutch packs in the Dutch file. A few hidden ones may be on sale here after all. Their barcodes still scan.
 - **Impossible** means kJ typed as kcal, over 100 g of one thing in 100 g, all zeros, protein, carbs and fat above 105 g together, or sugars or saturates clearly above their total. Smaller mismatches keep a mark and stay in search.
 - Left out altogether: products with no name, no energy value, or a barcode that fails its check digit.
 

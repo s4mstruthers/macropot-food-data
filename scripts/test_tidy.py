@@ -2,7 +2,8 @@
 import collections
 import unittest
 
-from tidy import tidy, tidy_name
+from build_products import COUNTRY, elsewhere, popularity
+from tidy import F_ELSEWHERE, tidy, tidy_name
 
 
 def row(code, name, brand="Tesco", quantity=None, kcal=100, protein=5, carbs=10, sugars=2, fat=3, saturates=1, fibre=1, salt=.1, flags=0, popularity=0):
@@ -44,6 +45,22 @@ class Tidy(unittest.TestCase):
         shown, _ = tidy(rows, {})
         self.assertEqual(shown, {1: None, 2: 2})
         self.assertEqual(rows[0][7:9], [33, 60])
+
+    def test_products_from_other_countries_leave_search_but_still_scan(self):
+        self.assertEqual(COUNTRY["tag"], "en:netherlands")
+        self.assertTrue(elsewhere({"countries_tags": ["en:france"]}))
+        self.assertFalse(elsewhere({"countries_tags": ["en:france", "en:netherlands"]}))
+        self.assertFalse(elsewhere({"countries_tags": []}))
+        self.assertFalse(elsewhere({"countries_tags": ["en:belgium"], "popularity_tags": ["top-5000-nl-scans-2022"]}))
+        self.assertFalse(elsewhere({"countries_tags": ["en:belgium"], "brands": "Albert Heijn, AH Biologisch"}))
+        self.assertTrue(elsewhere({"countries_tags": ["en:belgium"], "brands": "Ahmad Tea"}))
+        self.assertFalse(elsewhere({"countries_tags": ["en:belgium"], "lang": "nl"}))
+        shown, _ = tidy([row(1, "Houmous", flags=F_ELSEWHERE, popularity=9), row(2, "Houmous")], {})
+        self.assertEqual(shown, {1: None, 2: 2})
+
+    def test_scans_at_home_count_before_scans_worldwide(self):
+        home = popularity({"unique_scans_n": 3, "popularity_tags": ["top-50000-nl-scans-2025"]})
+        self.assertGreater(home, popularity({"unique_scans_n": 5000, "popularity_tags": ["top-10-fr-scans-2025"]}))
 
     def test_brands_get_one_spelling(self):
         rows = [row(1, "A", "HP"), row(2, "B", "HP"), row(3, "C", "Hp"), row(4, "D", "JUMBO"), row(5, "E", "JUMBO"), row(6, "F", "Jumbo")]

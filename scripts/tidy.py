@@ -10,6 +10,7 @@ import collections
 import re
 import unicodedata
 
+F_ELSEWHERE = 8192   # only recorded in other countries, so search leaves it out
 F_NAME = 4096        # the name looks like text read off a label by a machine, so search leaves it out
 
 KEEP_CAPS = set("BBQ UHT XL XXL USA UK EU NZ TV BLT IPA AH PLUS M&S BCAA EAA CBD MCT WPC DHA EPA KFC TGI NYC II III IV VI".split())
@@ -104,7 +105,9 @@ def tidy(rows, allergens):
             r[14] |= F_NAME
             count["name: looks like label text, left out of search"] += 1
         wrong = impossible(r)
-        if wrong or r[14] & F_NAME:
+        if r[14] & F_ELSEWHERE:
+            count["country: only recorded elsewhere, left out of search"] += 1
+        if wrong or r[14] & (F_NAME | F_ELSEWHERE):
             shown[r[0]] = None
             if wrong:
                 count["figures: impossible, marked and left out of search"] += 1
