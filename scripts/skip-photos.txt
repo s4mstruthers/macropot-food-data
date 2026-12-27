@@ -1,0 +1,21 @@
+# Photos left out of the pack: damaged files, or pictures of something other than the pack front.
+3329770051584 placeholder
+3329770063112 placeholder
+4056489307020 label text
+4056489461975 damaged
+4056489509943 damaged
+4056489633341 date stamp
+4056489902317 damaged
+4088600528038 label text
+5000157062659 damaged
+5000354404009 damaged
+5010228001838 damaged
+5025840005126 barcode
+5034660021445 recycling label
+5035251000146 label text
+5035272937483 label text
+5054268267717 label text
+5060127360116 recycling label
+5060482841978 barcode
+8001665705073 damaged
+5099801000352 barcode
