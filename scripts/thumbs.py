@@ -1,6 +1,6 @@
 """Make small pack photos from the Open Food Facts image bucket on AWS.
 
-Usage: python3 thumbs.py uk.jsonl.gz products-gb.sqlite out_folder [--top 400] [--size 160]
+Usage: python3 thumbs.py uk.jsonl.gz products-gb.sqlite out_folder [--top 400] [--size 150]
 
 For each of the most scanned products it takes the original photo that the front picture was cut from,
 repeats the crop and turn that Open Food Facts recorded, and saves a small WebP named after the barcode.
@@ -68,7 +68,7 @@ def make(job):
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("source"); a.add_argument("db"); a.add_argument("out")
-    a.add_argument("--top", type=int, default=400); a.add_argument("--size", type=int, default=160)
+    a.add_argument("--top", type=int, default=400); a.add_argument("--size", type=int, default=150)
     a.add_argument("--codes", help="a file with barcodes to use instead of the most scanned ones")
     a = a.parse_args(); os.makedirs(a.out, exist_ok=True)
     db = sqlite3.connect(a.db)
@@ -76,16 +76,19 @@ def main():
         chosen = set(map(int, open(a.codes).read().split()))
         want = {c: i for c, i in db.execute("SELECT code,image FROM products WHERE image IS NOT NULL") if c in chosen}
     else:
-        want = dict(db.execute("SELECT code,image FROM products WHERE image IS NOT NULL ORDER BY popularity DESC LIMIT ?", (a.top,)))
+        want = dict(db.execute("SELECT code,image FROM products WHERE image IS NOT NULL AND same = code ORDER BY popularity DESC LIMIT ?", (a.top,)))
     asked = len(want)
+    # Weighed items have one row for many barcodes; the photo then sits under "full barcode/photo name".
+    want = {int(i.split("/")[0]) if "/" in i else c: (c, i.split("/")[-1]) for c, i in want.items()}
     jobs = []
     for line in gzip.open(a.source, "rt", encoding="utf-8"):
         # Reading every product in full is slow, so look for the barcode first.
         if not any(int(c) in want for c in CODE.findall(line)): continue
         p = json.loads(line); raw = str(p.get("code") or "")
         if raw.isdigit() and int(raw) in want:
-            e = front(p, want[int(raw)].split(".")[0])
-            if e.get("imgid"): jobs.append((int(raw), raw, e, a.out, a.size)); want.pop(int(raw))
+            code, photo = want.pop(int(raw))
+            e = front(p, photo.split(".")[0])
+            if e.get("imgid"): jobs.append((code, raw, e, a.out, a.size))
     with cf.ProcessPoolExecutor(16) as ex: results = list(ex.map(make, jobs, chunksize=8))
     ok = [r for r in results if r[1] == "ok"]
     why = {}

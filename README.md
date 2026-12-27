@@ -9,7 +9,8 @@ Volunteers can make mistakes and recipes change, so the pack is right if it diff
 | `data/products-gb.sqlite` | 203,937 products sold in the UK, or with a barcode issued there |
 | `data/products-gb-scanned.sqlite` | The 75,850 of them that people in the UK scan most |
 | `data/products-nl.sqlite` | 100,785 products sold in the Netherlands, or with a barcode issued there |
-| `data/photos-gb.sqlite` | 4,973 small photos of the most scanned UK packs, by barcode |
+| `data/photos-gb.sqlite` | 4,972 small photos of the most scanned UK packs, by barcode |
+| `data/photos-nl.sqlite` | 4,850 small photos of the most scanned Dutch packs, by barcode |
 
 ## Licences
 
@@ -85,4 +86,4 @@ The rules are in `scripts/tidy.py` and run on every update. They never make up o
     python3 -m unittest discover scripts     # test the rules
     scripts/update.sh gb                     # or nl
 
-`scripts/thumbs.py` and `scripts/pack_photos.py` make the photo file from the [Open Food Facts image bucket](https://openfoodfacts.github.io/openfoodfacts-server/api/aws-images-dataset). They need Pillow. New photos have to be looked through before they go in: `skip-photos.txt` lists the broken and useless ones found so far.
+`scripts/thumbs.py` and `scripts/pack_photos.py` make the photo files from the [Open Food Facts image bucket](https://openfoodfacts.github.io/openfoodfacts-server/api/aws-images-dataset). They need Pillow. New photos have to be looked through before they go in: `skip-photos.txt` lists the ones left out so far: broken, not showing the pack, or with a person in view.
